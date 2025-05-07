@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Price Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 700px;
+      margin: 5vh auto;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+    }
+    input, select {
+      background-color: #f1f1f1;
+      color: #333;
+    }
+    button {
+      background-color: #00c9a7;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background-color: #02a48b;
+    }
+    #predictionResult {
+      margin-top: 20px;
+      font-size: 1.2rem;
+      text-align: center;
+    }
+    canvas {
+      margin-top: 30px;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📈 Stock Price Predictor</h1>
+    <form id="predictionForm">
+      <div class="form-group">
+        <label for="symbol">Stock Symbol:</label>
+        <input type="text" id="symbol" name="symbol" placeholder="e.g., AAPL" required />
+      </div>
+      <div class="form-group">
+        <label for="prediction_date">Prediction Start Date:</label>
+        <input type="date" id="prediction_date" name="prediction_date" required />
+      </div>
+      <div class="form-group">
+        <label for="days">Forecast Range (days):</label>
+        <select id="days" name="days">
+          <option value="1">1 Day</option>
+          <option value="5">5 Days</option>
+          <option value="7">1 Week</option>
+          <option value="30">1 Month</option>
+        </select>
+      </div>
+      <button type="submit">Predict Price</button>
+    </form>
+    <div id="predictionResult"></div>
+    <canvas id="predictionChart" height="200"></canvas>
+  </div>
+  <div class="footer">© 2025 Stock Verification</div>
+
+  <script>
+    const form = document.getElementById("predictionForm");
+    const resultDiv = document.getElementById("predictionResult");
+    const ctx = document.getElementById("predictionChart").getContext("2d");
+    let chart;
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const symbol = document.getElementById("symbol").value;
+      const prediction_date = document.getElementById("prediction_date").value;
+      const forecast_range = document.getElementById("days").value;
+
+      resultDiv.textContent = "Predicting... Please wait.";
+
+      try {
+        const response = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symbol, prediction_date, forecast_range }),
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+          resultDiv.innerHTML = `<span style="color: red;">${data.error}</span>`;
+          return;
+        }
+
+        resultDiv.innerHTML = `<strong>Predicted Price on ${prediction_date}:</strong> $${data.predicted_price}`;
+
+        if (chart) chart.destroy();
+
+        const labels = [...data.labels, ...Array.from({ length: parseInt(forecast_range) }, (_, i) => {
+          const d = new Date(prediction_date);
+          d.setDate(d.getDate() + i);
+          return d.toISOString().split('T')[0];
+        })];
+
+        const predictedData = Array(data.labels.length).fill(null).concat(
+          Array.from({ length: parseInt(forecast_range) }, (_, i) => i === parseInt(forecast_range) - 1 ? data.predicted_price : null)
+        );
+
+        chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: "Actual Prices",
+                data: data.actual_prices.concat(Array(parseInt(forecast_range)).fill(null)),
+                borderColor: "#00c9a7",
+                borderWidth: 2,
+                fill: false,
+              },
+              {
+                label: "Predicted Price",
+                data: predictedData,
+                borderColor: "#ff6b6b",
+                borderWidth: 2,
+                borderDash: [5, 5],
+                fill: false,
+                pointStyle: 'circle',
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { labels: { color: "white" } },
+            },
+            scales: {
+              x: { ticks: { color: "white" } },
+              y: { ticks: { color: "white" } },
+            },
+          },
+        });
+
+      } catch (err) {
+        resultDiv.innerHTML = `<span style="color: red;">Prediction failed. Please try again.</span>`;
+        console.error(err);
+      }
+    });
+  </script>
+</body>
+</html>
