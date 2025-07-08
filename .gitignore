@@ -33,6 +33,9 @@ static/*.png
 static/*.csv
 static/*.joblib
 static/*.keras
+*.keras
+*.zip
+*.joblib
 
 # IDE
 .idea/
